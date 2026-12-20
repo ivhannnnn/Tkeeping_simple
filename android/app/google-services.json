@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "290482989859",
+    "project_id": "tkeeping-simple",
+    "storage_bucket": "tkeeping-simple.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:290482989859:android:648993be88dd5920833a96",
+        "android_client_info": {
+          "package_name": "Tkeeping2.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCqyKwbHUllOiZtdOB8kFCYo34TgTQfj5M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
