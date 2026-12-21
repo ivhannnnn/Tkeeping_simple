@@ -106,7 +106,15 @@ class DayTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Align(alignment: Alignment.centerLeft, child: dayPill(r, p)),
+          Row(
+            children: [
+              dayPill(r, p),
+              if (r.imported) ...[
+                const SizedBox(width: 6),
+                const TkPill('Imported', bg: TK.creamSoft, fg: TK.navy),
+              ],
+            ],
+          ),
         ],
       ),
     );

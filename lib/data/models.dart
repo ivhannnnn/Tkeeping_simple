@@ -85,6 +85,10 @@ class Program {
   final int endMinutes;
   final int lunchMinutes;
 
+  /// Whether the 12:00–1:00 PM lunch hour counts toward OJT hours. When
+  /// false (the default), the part of a day inside 12:00–1:00 PM is left out.
+  final bool countLunch;
+
   const Program({
     required this.id,
     required this.name,
@@ -93,6 +97,7 @@ class Program {
     required this.startMinutes,
     required this.endMinutes,
     required this.lunchMinutes,
+    this.countLunch = false,
   });
 
   factory Program.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -105,6 +110,7 @@ class Program {
       startMinutes: (d['startMinutes'] as num?)?.toInt() ?? 480,
       endMinutes: (d['endMinutes'] as num?)?.toInt() ?? 1020,
       lunchMinutes: (d['lunchMinutes'] as num?)?.toInt() ?? 60,
+      countLunch: d['countLunch'] == true,
     );
   }
 
@@ -112,17 +118,24 @@ class Program {
   bool isLate(DateTime timeIn) =>
       timeIn.hour * 60 + timeIn.minute > startMinutes;
 
-  /// Hours rendered for a day: time between punches minus lunch, when the
-  /// day is long enough to include lunch (5 hours or more).
+  /// Hours rendered for a day: time between punches, minus the part that
+  /// falls inside the 12:00–1:00 PM lunch hour unless the admin counts lunch.
   Duration rendered(DayRecord r) {
     final w = r.span;
-    if (w == null) return Duration.zero;
-    final lunch = w.inMinutes >= 300
-        ? Duration(minutes: lunchMinutes)
-        : Duration.zero;
-    final v = w - lunch;
-    return v.isNegative ? Duration.zero : v;
+    if (w == null || w.isNegative) return Duration.zero;
+    if (countLunch) return w;
+    final a = r.timeIn!.at!, b = r.timeOut!.at!;
+    final ls = DateTime(a.year, a.month, a.day, 12);
+    final le = ls.add(const Duration(hours: 1));
+    final from = a.isAfter(ls) ? a : ls, to = b.isBefore(le) ? b : le;
+    final lunch = to.isAfter(from) ? to.difference(from) : Duration.zero;
+    return w - lunch;
   }
+
+  /// One line explaining how lunch is treated, for screens and printouts.
+  String get lunchNote => countLunch
+      ? 'Lunch (12:00-1:00 PM) is counted in the hours.'
+      : 'Hours leave out lunch (12:00-1:00 PM).';
 }
 
 /// One punch (Time In or Time Out): only when it happened.
@@ -152,6 +165,7 @@ class DayRecord {
   final String date; // yyyy-MM-dd
   final PunchMark? timeIn;
   final PunchMark? timeOut;
+  final bool imported; // added by the admin from an old DTR file
 
   const DayRecord({
     required this.id,
@@ -161,6 +175,7 @@ class DayRecord {
     required this.date,
     required this.timeIn,
     required this.timeOut,
+    this.imported = false,
   });
 
   factory DayRecord.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -177,6 +192,7 @@ class DayRecord {
       timeOut: d['timeOut'] is Map
           ? PunchMark.fromMap(Map<String, dynamic>.from(d['timeOut']))
           : null,
+      imported: d['imported'] == true,
     );
   }
 

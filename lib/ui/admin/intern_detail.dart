@@ -6,6 +6,7 @@ import '../../data/repo.dart';
 import '../common.dart';
 import '../intern/my_dtr_screen.dart';
 import '../theme.dart';
+import 'import_dtr.dart';
 
 /// Admin's view of one intern: hours, attendance counts, today's punch
 /// times, and the monthly DTR with PDF export.
@@ -166,6 +167,28 @@ class InternDetailScreen extends StatelessWidget {
                     ],
                   ],
                 ),
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                  backgroundColor: Colors.white,
+                ),
+                onPressed: !rs.hasData
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ImportDtrScreen(
+                            program: p,
+                            interns: [intern],
+                            all: records,
+                            intern: intern,
+                          ),
+                        ),
+                      ),
+                icon: const Icon(Icons.upload_file_outlined),
+                label: const Text('Import old DTR (Excel / CSV)'),
               ),
               const SizedBox(height: 14),
               TkCard(
