@@ -4,7 +4,8 @@ Daily time record (DTR) app for an OJT program. Two kinds of users:
 
 - **Admin** (OJT supervisor): creates the program and gets an invite code,
   approves interns, sees today's attendance (present, on the clock, late,
-  not in), each intern's DTR, and exports DTRs as PDF.
+  not in), each intern's DTR, exports one intern's DTR as PDF, and prints all interns' DTRs
+  combined in one PDF (Interns tab → Print all DTRs).
 - **Intern**: registers with the admin's invite code, waits for approval,
   then gets one Time In and one Time Out per day (no location is recorded), and
   tracks rendered vs. required OJT hours.
@@ -72,7 +73,8 @@ more; absences are weekdays with no Time In since the intern registered.
 - `lib/main.dart`: Firebase start-up; sends each user to the Admin app, the Intern app, or the waiting-for-approval screen
 - `lib/data/repo.dart`: every Firebase read and write
 - `lib/data/models.dart`: users, program (late / lunch rules), punches
-- `lib/data/dtr.dart`: DTR counts and the PDF export
+- `lib/data/dtr.dart`: DTR counts, one intern's PDF, and the combined PDF for all interns
+- `lib/ui/admin/print_dtr.dart`: admin picks the month and interns, then prints or shares the combined PDF
 - `lib/ui/auth_screens.dart`: Welcome, Log in, Register (Intern / Admin), Forgot password
 - `lib/ui/intern/`: Today, My DTR
 - `lib/ui/admin/`: Today's attendance, Interns (approvals, invite code, shift), one intern's DTR

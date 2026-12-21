@@ -7,6 +7,7 @@ import '../../data/repo.dart';
 import '../common.dart';
 import '../theme.dart';
 import 'intern_detail.dart';
+import 'print_dtr.dart';
 
 /// Admin's Interns tab: approvals, invite code, shift settings,
 /// and every intern's hours.
@@ -329,6 +330,26 @@ class _AdminInternsScreenState extends State<AdminInternsScreen> {
                     style: const TextStyle(fontSize: 12, color: TK.muted),
                   ),
                 ],
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                ),
+                onPressed: approved.isEmpty
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PrintDtrScreen(
+                            program: p,
+                            interns: approved,
+                            all: widget.all,
+                          ),
+                        ),
+                      ),
+                icon: const Icon(Icons.print_outlined),
+                label: const Text('Print all DTRs (one PDF)'),
               ),
               const SizedBox(height: 6),
               if (approved.isEmpty)
