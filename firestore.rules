@@ -20,6 +20,11 @@ service cloud.firestore {
       return m.at == request.time && m.keys().hasOnly(['at']);
     }
 
+    // An old-DTR punch the admin imports from a file: a past time only.
+    function validImportedMark(m) {
+      return m.keys().hasOnly(['at']) && m.at is timestamp && m.at < request.time;
+    }
+
     // ---------------------------------------------------------- users/{uid}
     match /users/{uid} {
       // Yourself, or the admin of your program.
@@ -94,9 +99,33 @@ service cloud.firestore {
         && validMark(request.resource.data.timeIn)
         && !('timeOut' in request.resource.data);
 
+      // Old DTR imported by the program's admin, for one of their own
+      // interns, times in the past. It may replace a day already saved.
+      function validImport() {
+        return signedIn()
+        && isAdminOf(request.resource.data.programId)
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'programId', 'date',
+             'timeIn', 'timeOut', 'imported', 'importedBy', 'importedAt'])
+        && request.resource.data.imported == true
+        && request.resource.data.importedBy == me()
+        && request.resource.data.importedAt == request.time
+        && punchId == request.resource.data.uid + '_' + request.resource.data.date
+        && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && get(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.role == 'intern'
+        && get(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.programId
+             == request.resource.data.programId
+        && validImportedMark(request.resource.data.timeIn)
+        && (!('timeOut' in request.resource.data)
+            || (validImportedMark(request.resource.data.timeOut)
+                && request.resource.data.timeOut.at > request.resource.data.timeIn.at));
+      }
+      allow create: if validImport();
+      allow update: if validImport() && isAdminOf(resource.data.programId);
+
       // Time Out: once, after Time In.
       allow update: if signedIn() && resource.data.uid == me()
         && myUser().status == 'approved'
+        && !('imported' in resource.data) // imported days stay as imported
         && changedOnly(['timeOut']) && !('timeOut' in resource.data)
         && validMark(request.resource.data.timeOut);
 

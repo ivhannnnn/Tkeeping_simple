@@ -144,6 +144,7 @@ List<pw.Widget> _dtrSection(
             [
               if (r.timeIn != null && program.isLate(r.timeIn!.at!)) 'Late',
               if (r.timeOut == null) 'No Time Out',
+              if (r.imported) 'Imported',
             ].join(', '),
           ],
       ],
@@ -163,7 +164,7 @@ List<pw.Widget> _dtrSection(
       style: const pw.TextStyle(fontSize: 11),
     ),
     pw.Text(
-      'Hours exclude a ${program.lunchMinutes}-minute lunch break on days of 5 hours or more.',
+      program.lunchNote,
       style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
     ),
     pw.SizedBox(height: 40),
@@ -298,3 +299,171 @@ Future<Uint8List> combinedDtrPdf({
 
 String combinedDtrName(Program p, DateTime m) =>
     'DTR-${_slug(p.name)}-${DateFormat('yyyy-MM').format(m)}.pdf';
+
+/// "Alias, Ivhan Jedd" from "Ivhan Jedd Alias": last word first, as on a
+/// paper logbook.
+String lastFirst(String name) {
+  final w = name.trim().split(RegExp(r'\s+'));
+  if (w.length < 2 || name.contains(',')) return name.trim();
+  return '${w.last}, ${w.sublist(0, w.length - 1).join(' ')}';
+}
+
+/// Paper-style log in / log out book: for every day someone logged in,
+/// each chosen intern on one line (Last, First, same order every day) with
+/// the A.M. Time In and P.M. Time Out. Blank when the intern didn't punch.
+Future<Uint8List> logbookPdf({
+  required List<AppUser> interns,
+  required Program program,
+  required List<DayRecord> all,
+  required DateTime month,
+}) async {
+  final m = DateTime(month.year, month.month);
+  final monthName = DateFormat('MMMM yyyy').format(m);
+  final people = [...interns]
+    ..sort(
+      (a, b) =>
+          lastFirst(a.name)
+              .toLowerCase()
+              .compareTo(lastFirst(b.name).toLowerCase()),
+    );
+  final uids = {for (final u in people) u.uid};
+  final byDay = <String, Map<String, DayRecord>>{};
+  for (final r in _monthRows(all, m)) {
+    if (!uids.contains(r.uid) || r.timeIn == null) continue;
+    byDay.putIfAbsent(r.date, () => {})[r.uid] = r;
+  }
+  final days = byDay.keys.toList()..sort();
+
+  final bold = pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10);
+  const normal = pw.TextStyle(fontSize: 10.5);
+  pw.Widget cell(
+    String s, {
+    pw.TextStyle style = normal,
+    pw.Alignment align = pw.Alignment.centerLeft,
+  }) => pw.Container(
+    alignment: align,
+    padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+    child: pw.Text(s, style: style),
+  );
+  pw.Widget head(String top, String bottom) => pw.Container(
+    alignment: pw.Alignment.center,
+    padding: const pw.EdgeInsets.symmetric(vertical: 4),
+    child: pw.Column(
+      children: [
+        pw.Text(top, style: bold),
+        if (bottom.isNotEmpty) pw.Text(bottom, style: bold),
+      ],
+    ),
+  );
+
+  final rows = <pw.TableRow>[
+    pw.TableRow(
+      repeat: true, // heading on every page
+      decoration: const pw.BoxDecoration(color: PdfColors.grey300),
+      children: [
+        head('DATE', ''),
+        head('NAME', ''),
+        head('AM', 'Time In'),
+        head('PM', 'Time Out'),
+      ],
+    ),
+  ];
+  for (final (n, d) in days.indexed) {
+    final recs = byDay[d]!;
+    for (final (i, u) in people.indexed) {
+      final r = recs[u.uid];
+      rows.add(
+        pw.TableRow(
+          decoration: n.isOdd
+              ? const pw.BoxDecoration(color: PdfColors.grey100)
+              : null,
+          children: [
+            cell(
+              i == 0 ? DateFormat('EEE, MMM d').format(DateTime.parse(d)) : '',
+              style: bold,
+            ),
+            cell(lastFirst(u.name)),
+            cell(fmtHm(r?.timeIn?.at), align: pw.Alignment.center),
+            cell(fmtHm(r?.timeOut?.at), align: pw.Alignment.center),
+          ],
+        ),
+      );
+    }
+  }
+
+  final doc = pw.Document(
+    title: 'Logbook ${program.name} $monthName',
+    author: 'Tkeeping',
+  );
+  doc.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(32),
+      header: (ctx) => pw.Padding(
+        padding: const pw.EdgeInsets.only(bottom: 10),
+        child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.end,
+          children: [
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    'LOGBOOK',
+                    style: pw.TextStyle(
+                      fontSize: 15,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.Text(
+                    '${program.name} | $monthName',
+                    style: const pw.TextStyle(fontSize: 10),
+                  ),
+                ],
+              ),
+            ),
+            pw.Text(
+              'Page ${ctx.pageNumber} of ${ctx.pagesCount}',
+              style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+            ),
+          ],
+        ),
+      ),
+      build: (ctx) => [
+        if (days.isEmpty)
+          pw.Text('No Time In or Time Out this month.')
+        else
+          pw.Table(
+            border: pw.TableBorder.all(color: PdfColors.grey700, width: 0.6),
+            columnWidths: const {
+              0: pw.FixedColumnWidth(80),
+              1: pw.FlexColumnWidth(3),
+              2: pw.FlexColumnWidth(1.3),
+              3: pw.FlexColumnWidth(1.3),
+            },
+            children: rows,
+          ),
+        pw.SizedBox(height: 40),
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.end,
+          children: [
+            pw.Column(
+              children: [
+                pw.Container(width: 190, height: 1, color: PdfColors.black),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'Supervisor signature',
+                  style: const pw.TextStyle(fontSize: 10),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+  return doc.save();
+}
+
+String logbookName(Program p, DateTime m) =>
+    'Logbook-${_slug(p.name)}-${DateFormat('yyyy-MM').format(m)}.pdf';

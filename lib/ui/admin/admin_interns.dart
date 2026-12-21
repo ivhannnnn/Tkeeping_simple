@@ -6,6 +6,7 @@ import '../../data/models.dart';
 import '../../data/repo.dart';
 import '../common.dart';
 import '../theme.dart';
+import 'import_dtr.dart';
 import 'intern_detail.dart';
 import 'print_dtr.dart';
 
@@ -314,6 +315,29 @@ class _AdminInternsScreenState extends State<AdminInternsScreen> {
                   ),
                 ),
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(
+                  Icons.lunch_dining_outlined,
+                  color: TK.teal,
+                ),
+                title: const Text(
+                  'Count lunch (12:00–1:00 PM)',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  p.countLunch ? 'The lunch hour counts toward OJT hours.' : 'Time between 12:00 and 1:00 PM is left out of OJT hours.',
+                ),
+                value: p.countLunch,
+                onChanged: _working
+                    ? null
+                    : (v) => _run(
+                        () => Repo.instance.setCountLunch(p, v),
+                        v
+                            ? 'Lunch hour now counted'
+                            : 'Lunch hour now left out',
+                      ),
+              ),
             ],
           ),
         ),
@@ -349,7 +373,27 @@ class _AdminInternsScreenState extends State<AdminInternsScreen> {
                         ),
                       ),
                 icon: const Icon(Icons.print_outlined),
-                label: const Text('Print all DTRs (one PDF)'),
+                label: const Text('Print logbook / all DTRs'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                ),
+                onPressed: approved.isEmpty
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ImportDtrScreen(
+                            program: p,
+                            interns: approved,
+                            all: widget.all,
+                          ),
+                        ),
+                      ),
+                icon: const Icon(Icons.upload_file_outlined),
+                label: const Text('Import old DTR (Excel / CSV)'),
               ),
               const SizedBox(height: 6),
               if (approved.isEmpty)

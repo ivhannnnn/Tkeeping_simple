@@ -55,7 +55,7 @@ flutter build web --release && firebase deploy --only hosting
 | Collection | Document | Holds |
 |---|---|---|
 | `users` | `{uid}` | role (admin / intern), status (pending / approved / declined), name, email, programId; intern: school, course, requiredHours; admin: company, position |
-| `programs` | `{id}` | company name, admin, invite code, shift start/end, lunch minutes |
+| `programs` | `{id}` | company name, admin, invite code, shift start/end, `countLunch` |
 | `inviteCodes` | `{TK-1234}` | programId |
 | `punches` | `{uid}_{yyyy-MM-dd}` | timeIn / timeOut: server time only |
 
@@ -64,9 +64,25 @@ flutter build web --release && firebase deploy --only hosting
 records can't be deleted, interns see only their own records, and an admin
 sees only their own program's interns.
 
+## Importing old DTRs (Excel / CSV)
+
+Admins can bring in days from before an intern used the app: **Interns tab →
+Import old DTR**, or the button on one intern's page. The file needs a
+heading row with **Date, Time In, Time Out** (also read: In / Out, Arrival /
+Departure, the A.M./P.M. DTR form with day numbers, where the first arrival is
+Time In and the last departure is Time Out). An **Email** or **Name** column
+lets one file hold several interns. Files: .xlsx and .csv (old .xls: save as
+.xlsx first). Every row is shown before saving; days that already have a
+today or later or listed twice are skipped. A day that already has a record
+is replaced by the file's times (a switch on the import screen can skip those
+instead). Imported days are marked `imported`, show an "Imported" tag, count
+toward rendered hours, and can't be timed out by the intern; only the
+program's admin can import or replace (enforced in `firestore.rules`).
+
 Rules the app applies when showing records: a Time In after the shift start
-is **Late**; hours rendered subtract the lunch break on days of 5 hours or
-more; absences are weekdays with no Time In since the intern registered.
+is **Late**; hours rendered leave out the time between 12:00 and 1:00 PM
+(lunch), unless the admin turns on **Count lunch (12:00–1:00 PM)** on the
+Interns screen (stored as `countLunch` on the program); absences are weekdays with no Time In since the intern registered.
 
 ## Code map
 
@@ -74,6 +90,8 @@ more; absences are weekdays with no Time In since the intern registered.
 - `lib/data/repo.dart`: every Firebase read and write
 - `lib/data/models.dart`: users, program (late / lunch rules), punches
 - `lib/data/dtr.dart`: DTR counts, one intern's PDF, and the combined PDF for all interns
+- `lib/data/dtr_import.dart`, `lib/data/xlsx_reader.dart`: reading old DTR files and checking each row
+- `lib/ui/admin/import_dtr.dart`: the admin's import screen
 - `lib/ui/admin/print_dtr.dart`: admin picks the month and interns, then prints or shares the combined PDF
 - `lib/ui/auth_screens.dart`: Welcome, Log in, Register (Intern / Admin), Forgot password
 - `lib/ui/intern/`: Today, My DTR

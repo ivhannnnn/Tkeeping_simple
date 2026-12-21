@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 
+import 'dtr_import.dart';
 import 'models.dart';
 
 /// A message safe to show the user as-is.
@@ -268,6 +269,9 @@ class Repo {
     tx.update(_programs.doc(p.id), {'code': code});
   });
 
+  Future<void> setCountLunch(Program p, bool count) =>
+      _programs.doc(p.id).update({'countLunch': count});
+
   Future<void> setShift(Program p, {required int start, required int end}) =>
       _programs.doc(p.id).update({'startMinutes': start, 'endMinutes': end});
 
@@ -311,6 +315,51 @@ class Repo {
             : 'Could not save your punch. Check your connection.',
       );
     }
+  }
+
+  /// Admin: saves old DTR days from a file, each marked `imported`. A day
+  /// that already has a record is replaced by the imported one. Returns how
+  /// many were saved.
+  Future<int> importPunches(
+    Program p,
+    List<ImportItem> items, {
+    void Function(int done)? onProgress,
+  }) async {
+    Map<String, dynamic> mark(DateTime t) => {'at': Timestamp.fromDate(t)};
+    var saved = 0, done = 0;
+    final failed = <String>[];
+    final ready = items.where((i) => i.ok).toList();
+    for (var i = 0; i < ready.length; i += 20) {
+      await Future.wait([
+        for (final it in ready.skip(i).take(20))
+          () async {
+            try {
+              await _punches.doc(it.docId).set({
+                'uid': it.intern!.uid,
+                'name': it.intern!.name,
+                'programId': p.id,
+                'date': it.dateKey,
+                'timeIn': mark(it.timeIn!),
+                if (it.timeOut != null) 'timeOut': mark(it.timeOut!),
+                'imported': true,
+                'importedBy': p.adminUid,
+                'importedAt': FieldValue.serverTimestamp(),
+              });
+              saved++;
+            } on FirebaseException catch (e) {
+              failed.add('${it.dateKey}: ${e.code}');
+            } finally {
+              onProgress?.call(++done);
+            }
+          }(),
+      ]);
+    }
+    if (failed.isNotEmpty && saved == 0) {
+      throw AppError(
+        'Nothing was imported (${failed.first}). Check your connection and try again.',
+      );
+    }
+    return saved;
   }
 
   List<DayRecord> _sorted(QuerySnapshot<Map<String, dynamic>> q) =>

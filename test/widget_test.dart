@@ -79,6 +79,40 @@ void main() {
     expect(program.rendered(half), const Duration(hours: 4));
   });
 
+  test('lunch 12-1 is left out unless the admin counts it', () {
+    // 10:30 AM to 12:30 PM: only the 30 minutes after noon are lunch.
+    final morning = day(
+      '2026-12-17',
+      DateTime(2026, 12, 17, 10, 30),
+      DateTime(2026, 12, 17, 12, 30),
+    );
+    expect(program.rendered(morning), const Duration(hours: 1, minutes: 30));
+    // 1 PM to 6 PM: no lunch inside, all 5 hours count.
+    final pm = day(
+      '2026-12-17',
+      DateTime(2026, 12, 17, 13),
+      DateTime(2026, 12, 17, 18),
+    );
+    expect(program.rendered(pm), const Duration(hours: 5));
+    const counting = Program(
+      id: 'p',
+      name: 'Office',
+      adminUid: 'a',
+      code: 'TK-1234',
+      startMinutes: 8 * 60,
+      endMinutes: 17 * 60,
+      lunchMinutes: 60,
+      countLunch: true,
+    );
+    final full = day(
+      '2026-12-16',
+      DateTime(2026, 12, 16, 8),
+      DateTime(2026, 12, 16, 17),
+    );
+    expect(program.rendered(full), const Duration(hours: 8));
+    expect(counting.rendered(full), const Duration(hours: 9));
+  });
+
   test('DTR summary counts present, late, absent and hours', () {
     final recs = [
       day(
@@ -136,6 +170,36 @@ void main() {
     expect(
       combinedDtrName(program, DateTime(2026, 12)),
       'DTR-Office-2026-12.pdf',
+    );
+  });
+  test('logbook PDF lists punches by date', () async {
+    AppUser u(String uid, String name) => AppUser(
+      uid: uid,
+      role: Role.intern,
+      status: Status.approved,
+      name: name,
+      email: '$uid@test.com',
+      programId: 'p',
+    );
+    final r1 = day('2026-12-02', DateTime(2026, 12, 2, 8), null);
+    final bytes = await logbookPdf(
+      interns: [u('u', 'Test Intern')],
+      program: program,
+      all: [
+        r1,
+        day('2026-12-01', DateTime(2026, 12, 1, 8), DateTime(2026, 12, 1, 17)),
+        day(
+          '2026-11-30',
+          DateTime(2026, 11, 30, 8),
+          DateTime(2026, 11, 30, 17),
+        ),
+      ],
+      month: DateTime(2026, 12),
+    );
+    expect(String.fromCharCodes(bytes).startsWith('%PDF'), isTrue);
+    expect(
+      logbookName(program, DateTime(2026, 12)),
+      'Logbook-Office-2026-12.pdf',
     );
   });
 }

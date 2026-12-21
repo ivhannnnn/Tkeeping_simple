@@ -143,7 +143,7 @@ class _MonthDtrState extends State<MonthDtr> {
             border: Border(top: BorderSide(color: TK.line)),
           ),
           child: Text(
-            'Hours exclude a ${p.lunchMinutes}-minute lunch break on days of 5 hours or more.',
+            p.lunchNote,
             style: const TextStyle(fontSize: 12, color: TK.muted),
           ),
         ),

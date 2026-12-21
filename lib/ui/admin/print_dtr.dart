@@ -28,6 +28,7 @@ class _PrintDtrScreenState extends State<PrintDtrScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   late final Set<String> _picked = widget.interns.map((u) => u.uid).toSet();
   bool _busy = false;
+  bool _logbook = true; // false: each intern's DTR on its own page
 
   List<AppUser> get _sorted =>
       [...widget.interns]
@@ -51,13 +52,22 @@ class _PrintDtrScreenState extends State<PrintDtrScreen> {
     }
     setState(() => _busy = true);
     try {
-      final bytes = await combinedDtrPdf(
-        interns: chosen,
-        program: widget.program,
-        all: widget.all,
-        month: _month,
-      );
-      final name = combinedDtrName(widget.program, _month);
+      final bytes = _logbook
+          ? await logbookPdf(
+              interns: chosen,
+              program: widget.program,
+              all: widget.all,
+              month: _month,
+            )
+          : await combinedDtrPdf(
+              interns: chosen,
+              program: widget.program,
+              all: widget.all,
+              month: _month,
+            );
+      final name = _logbook
+          ? logbookName(widget.program, _month)
+          : combinedDtrName(widget.program, _month);
       if (print) {
         await Printing.layoutPdf(name: name, onLayout: (_) async => bytes);
       } else {
@@ -88,10 +98,29 @@ class _PrintDtrScreenState extends State<PrintDtrScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const TkTitle('Combine DTRs in one PDF'),
-                const SizedBox(height: 6),
-                const Text(
-                  'The PDF starts with a summary of everyone, then each intern\'s DTR on its own page with signature lines.',
-                  style: TextStyle(color: TK.muted, height: 1.4),
+                const SizedBox(height: 12),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.menu_book_outlined),
+                      label: Text('Logbook'),
+                    ),
+                    ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.person_outline),
+                      label: Text('DTR per intern'),
+                    ),
+                  ],
+                  selected: {_logbook},
+                  onSelectionChanged: (v) => setState(() => _logbook = v.first),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _logbook
+                      ? 'Like the paper logbook: for each day, every intern\'s name with the AM Time In and PM Time Out.'
+                      : 'A summary of everyone first, then each intern\'s DTR on its own page with signature lines.',
+                  style: const TextStyle(color: TK.muted, height: 1.4),
                 ),
                 const SizedBox(height: 12),
                 Row(
