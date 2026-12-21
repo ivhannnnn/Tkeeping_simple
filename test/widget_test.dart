@@ -111,4 +111,31 @@ void main() {
     expect(fmtTime(DateTime(2026, 12, 17, 8, 5)), '8:05 AM');
     expect(fmtDuration(const Duration(hours: 9, minutes: 3)), '9h 03m');
   });
+
+  test('combined DTR PDF has a summary page and a page per intern', () async {
+    AppUser intern(String uid, String name) => AppUser(
+      uid: uid,
+      role: Role.intern,
+      status: Status.approved,
+      name: name,
+      email: '$uid@test.com',
+      programId: 'p',
+      requiredHours: 486,
+    );
+    final bytes = await combinedDtrPdf(
+      interns: [intern('u', 'Test Intern'), intern('v', 'Another Intern')],
+      program: program,
+      all: [
+        day('2026-12-01', DateTime(2026, 12, 1, 8), DateTime(2026, 12, 1, 17)),
+      ],
+      month: DateTime(2026, 12),
+    );
+    final text = String.fromCharCodes(bytes);
+    expect(text.startsWith('%PDF'), isTrue);
+    expect(RegExp(r'/Type\s*/Page\b').allMatches(text).length, 3);
+    expect(
+      combinedDtrName(program, DateTime(2026, 12)),
+      'DTR-Office-2026-12.pdf',
+    );
+  });
 }
