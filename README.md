@@ -62,7 +62,7 @@ preview link (staging), then `firestore.rules` and the web app (production).
   change the rules here, not there.
 - The Android app is not built or updated by the pipeline.
 
-To run the `firestore.rules` tests yourself (needs Node, Java 21+ and the Firebase
+To run the `firestore.rules` tests yourself (needs Node, Java 25+ and the Firebase
 CLI; they use a local emulator, never the live database):
 
 ```bash
