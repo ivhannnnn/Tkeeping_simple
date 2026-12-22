@@ -311,7 +311,7 @@ class Repo {
     } on FirebaseException catch (e) {
       throw AppError(
         e.code == 'permission-denied'
-            ? 'That punch is not allowed (approved interns only, 2 punches per day).'
+            ? 'That punch is not allowed (approved interns only, 2 punches per day). Check that your phone shows the right date.'
             : 'Could not save your punch. Check your connection.',
       );
     }
