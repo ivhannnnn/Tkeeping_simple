@@ -1,0 +1,125 @@
+name: Pipeline
+
+# test + rules -> build -> staging (preview link) -> production
+# One-time setup: see "Automatic updates" in README.md
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash   # stops when any command in a pipe fails
+
+env:
+  FIREBASE_PROJECT: tkeeping-simple
+  FIREBASE_TOOLS: firebase-tools@16.0.0
+
+jobs:
+  test:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+
+  rules:
+    name: Database rules tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --prefix rules_test
+      # A "demo-" project only exists in the emulator, so live data is never touched.
+      - run: >-
+          npx --yes "$FIREBASE_TOOLS" emulators:exec --only firestore
+          --project "demo-$FIREBASE_PROJECT" "npm --prefix rules_test test"
+
+  build:
+    name: Build web app
+    needs: [test, rules]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter build web --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: build/web
+          if-no-files-found: error
+          retention-days: 30
+
+  # A temporary link to try the new version. It uses the live database.
+  staging:
+    name: Staging
+    needs: build
+    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    concurrency: deploy-staging
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: build/web
+      - name: Publish preview link
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase.json
+        run: |
+          (umask 077 && printf '%s' "$SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS")
+          npx --yes "$FIREBASE_TOOLS" hosting:channel:deploy staging \
+            --expires 7d --project "$FIREBASE_PROJECT" --non-interactive | tee deploy.log
+          grep -o 'https://[^ ]*--staging-[^ ]*web.app' deploy.log | head -1 >> "$GITHUB_STEP_SUMMARY"
+
+  # Waits for approval if the "production" environment has a required reviewer.
+  production:
+    name: Production
+    needs: staging
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://tkeeping-simple.web.app
+    concurrency: deploy-production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: build/web
+      - name: Publish database rules, then the web app
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase.json
+        run: |
+          (umask 077 && printf '%s' "$SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS")
+          npx --yes "$FIREBASE_TOOLS" deploy --only firestore:rules \
+            --project "$FIREBASE_PROJECT" --non-interactive
+          npx --yes "$FIREBASE_TOOLS" deploy --only hosting \
+            --project "$FIREBASE_PROJECT" --non-interactive
+      - name: Check the new version is live
+        run: |
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors \
+            "https://$FIREBASE_PROJECT.web.app/main.dart.js" | cmp - build/web/main.dart.js

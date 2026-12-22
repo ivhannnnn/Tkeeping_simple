@@ -44,11 +44,45 @@ The web version runs from your new project's Firebase Hosting site. iPhone users
 open it in Safari and tap Share → Add to Home Screen. It uses the "Tkeeping
 Web" Firebase app (settings in `lib/firebase_options.dart`).
 
-Update the site after changes:
+Update the site by hand:
 
 ```bash
 flutter build web --release && firebase deploy --only hosting
 ```
+
+## Automatic updates (GitHub Actions)
+
+`.github/workflows/pipeline.yml` checks every pull request: formatting, analysis,
+tests, database rules and the web build. Once switched on, a push to `master` also publishes a
+preview link (staging), then `firestore.rules` and the web app (production).
+
+- The preview link is on the run's Summary page and lasts 7 days. It uses the
+  **live** accounts and database, so don't test with real interns' records.
+- `firestore.rules` in this repo replaces the rules in the Firebase console, so
+  change the rules here, not there.
+- The Android app is not built or updated by the pipeline.
+
+To run the `firestore.rules` tests yourself (needs Node, Java 21+ and the Firebase
+CLI; they use a local emulator, never the live database):
+
+```bash
+npm ci --prefix rules_test
+firebase emulators:exec --only firestore --project demo-tkeeping-simple "npm --prefix rules_test test"
+```
+
+To switch it on:
+
+1. In Google Cloud console, project `tkeeping-simple`, open **IAM & Admin > Service
+   Accounts** and create `github-deploy` with these roles: Firebase Hosting Admin,
+   Firebase Rules Admin, Cloud Datastore Index Admin, Service Usage Consumer.
+   Then **Keys > Add key > JSON**.
+2. In the GitHub repo, **Settings > Secrets and variables > Actions**: add the
+   secret `FIREBASE_SERVICE_ACCOUNT` with the whole JSON file as its value, then
+   delete the file. Never commit it.
+3. To approve each release yourself, add the environment `production` under
+   **Settings > Environments** and tick **Required reviewers**. Without this,
+   production updates right after staging.
+4. On the **Variables** tab, add `DEPLOY_ENABLED` = `true`.
 
 ## How the data is stored
 
